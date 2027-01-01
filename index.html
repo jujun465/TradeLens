@@ -14899,6 +14899,7 @@ function tlNormTrend(z){
     zOrder:Number.isFinite(z.zOrder)?z.zOrder:0
   };
 }
+var tlAngleLockKinds=["trend","trendangle","extline","ray","infoline","arrow"];
 function tlUpdateDrawing(id,patch){
   const list=tlDrawings.peek().map(z=>z.id===id?tlNormTrend({...z,...patch}):z);
   tlDrawSave(list);
@@ -16750,7 +16751,14 @@ function tlFreeFloatingToolbar(){
           t("rect",{x:"4",y:"11",width:"16",height:"10",rx:"2"}),t("path",{d:"M8 11V7a4 4 0 0 1 7.8-1"})
         ]})
       ]}),
-      t("button",{type:"button",class:E("fc-ft-btn",isFib&&pop==="levels"),"aria-label":isFib?"Level Fibonacci":"Pengaturan Garis Tren","aria-pressed":isFib?pop==="levels":tlActiveTrendSettingsId.value===z.id,title:isFib?"Level Fibonacci":z.kind==="trend"?"Pengaturan lengkap Garis Tren":"Pengaturan Gambar",onClick:()=>{
+      tlAngleLockKinds.includes(z.kind)?t("button",{type:"button",class:E("fc-ft-btn",z.angleLock&&"on"),"aria-label":"Kunci lurus","aria-pressed":!!z.angleLock,title:"Kunci lurus (0°, 45°, 90°)",style:z.angleLock?{background:"#fff",color:"#111"}:{background:"",color:""},onClick:()=>{
+        tlFloatPop.value=null;tlUpdateDrawing(z.id,{angleLock:!z.angleLock});
+        N(!z.angleLock?"Kunci lurus aktif. Geser titik biru, garis akan lurus.":"Kunci lurus nonaktif.",{i:"info"});
+      },children:[
+        t("svg",{width:18,height:18,viewBox:"0 0 24 24",fill:"none",stroke:"currentColor","stroke-width":"2","stroke-linecap":"round","stroke-linejoin":"round",children:[
+          t("path",{d:"M4 19h16"}),t("path",{d:"M4 19L17 5"}),t("path",{d:"M10.5 19a6.5 6.5 0 0 0-1.9-4.6"})
+        ]})
+      ]}):t("button",{type:"button",class:E("fc-ft-btn",isFib&&pop==="levels"),"aria-label":isFib?"Level Fibonacci":"Pengaturan Garis Tren","aria-pressed":isFib?pop==="levels":tlActiveTrendSettingsId.value===z.id,title:isFib?"Level Fibonacci":z.kind==="trend"?"Pengaturan lengkap Garis Tren":"Pengaturan Gambar",onClick:()=>{
         if(isFib){tlFloatPop.value=pop==="levels"?null:"levels";return;}
         if(z.kind!=="trend"){tlFloatPop.value=null;K("tl-draw-edit",{id:z.id});return;}
         tlFloatPop.value=null;tlActiveTrendSettingsTab.value="gaya";tlActiveTrendSettingsId.value=z.id;
@@ -19146,6 +19154,13 @@ const move=e=>{
     const dp=data(p);
     const list=tlDrawings.peek().map(z=>{
       if(z.id!==ed.id)return z;
+      if((ed.mode==="a"||ed.mode==="b")&&z.angleLock&&tlAngleLockKinds.includes(z.kind)){
+        const o=ed.mode==="a"?z.b:z.a,ox=this.x(this.iT(o.t)),oy=this.y(o.p);
+        const step=Math.PI/4,k=Math.round(Math.atan2(p.y-oy,p.x-ox)/step),ux=Math.cos(k*step),uy=Math.sin(k*step);
+        const len=(p.x-ox)*ux+(p.y-oy)*uy;
+        const q=k%4===0?{t:dp.t,p:o.p}:k%2===0?{t:o.t,p:dp.p}:{t:this.tAt(this.iAt(ox+ux*len)),p:this.pAt(oy+uy*len)};
+        return{...z,[ed.mode]:q};
+      }
       if(ed.mode==="a"){const ap=z.kind==="triangle"?snapTriPoint(z.b,dp,e):dp;const nz={...z,a:ap};if(z.kind==="triangle"){delete nz.c;delete nz.pts;}return nz;}
       if(ed.mode==="b"){const bp=z.kind==="triangle"?snapTriPoint(z.a,dp,e):dp;const nz={...z,b:bp};if(z.kind==="triangle"){delete nz.c;delete nz.pts;}return nz;}
       if(ed.mode==="c")return{...z,c:dp};
